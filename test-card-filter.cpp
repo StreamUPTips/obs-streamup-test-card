@@ -14,7 +14,6 @@
 #include <obs-module.h>
 #include <obs-frontend-api.h>
 #include <graphics/graphics.h>
-#include <graphics/image-file.h>
 #include <graphics/vec2.h>
 #include <graphics/vec4.h>
 #include <util/platform.h>
@@ -92,9 +91,10 @@ struct test_card_filter {
 	float text_off_x = 0.0f;
 	float text_off_y = 0.0f;
 
-	// user background image
-	gs_image_file_t bg_img = {};
-	bool bg_img_loaded = false;
+	// user background image. A plain texture rather than gs_image_file:
+	// OBS 33 removed the gs_image_file API, and gs_texture_create_from_file
+	// exists on every version we support.
+	gs_texture_t *bg_tex = nullptr;
 	char *bg_img_path = nullptr;
 
 	// 1x1 transparent fallback so we never bind a null texture
@@ -161,15 +161,12 @@ static void tc_reload_image(struct test_card_filter *f, const char *path)
 		return; // unchanged
 
 	obs_enter_graphics();
-	if (f->bg_img_loaded) {
-		gs_image_file_free(&f->bg_img);
-		f->bg_img_loaded = false;
+	if (f->bg_tex) {
+		gs_texture_destroy(f->bg_tex);
+		f->bg_tex = nullptr;
 	}
-	if (path && *path) {
-		gs_image_file_init(&f->bg_img, path);
-		gs_image_file_init_texture(&f->bg_img);
-		f->bg_img_loaded = (f->bg_img.texture != nullptr);
-	}
+	if (path && *path)
+		f->bg_tex = gs_texture_create_from_file(path);
 	obs_leave_graphics();
 
 	bfree(f->bg_img_path);
@@ -294,8 +291,8 @@ static void tc_destroy(void *data)
 		gs_texture_destroy(f->overlay_tex);
 	if (f->blank_tex)
 		gs_texture_destroy(f->blank_tex);
-	if (f->bg_img_loaded)
-		gs_image_file_free(&f->bg_img);
+	if (f->bg_tex)
+		gs_texture_destroy(f->bg_tex);
 	obs_leave_graphics();
 
 	bfree(f->bg_img_path);
@@ -371,7 +368,7 @@ static void tc_set_effect_params(struct test_card_filter *f, uint32_t w, uint32_
 	gs_effect_set_float(f->p_border_width, f->border_width);
 
 	gs_effect_set_texture(f->p_overlay, f->overlay_tex ? f->overlay_tex : f->blank_tex);
-	gs_effect_set_texture(f->p_bg_image, f->bg_img_loaded ? f->bg_img.texture : f->blank_tex);
+	gs_effect_set_texture(f->p_bg_image, f->bg_tex ? f->bg_tex : f->blank_tex);
 }
 
 static void tc_render(void *data, gs_effect_t *)
