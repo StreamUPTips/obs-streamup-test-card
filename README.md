@@ -8,9 +8,11 @@ There's a shader version of this that runs on Exeldro's ShaderFilter plugin. Thi
 
 Grab ready-made examples and the rest of the range at [StreamUP](https://streamup.tips).
 
+Requires OBS Studio 31.1 or newer on Windows and macOS. The Linux package needs OBS 32.1 or newer.
+
 ## How To Use
 
-1. Add a **Colour Source** (or any full-frame source), then add the **Test Card** filter to it.
+1. Add a **Colour Source** (or any full-frame source), then add the **StreamUP Test Card** filter to it.
 
 2. Configure the filter properties:
    - **Background** - Colour Bars, Grid + Crosshair, Solid Colour, or an Image. The panel below changes to match your choice.
@@ -25,11 +27,10 @@ Grab ready-made examples and the rest of the range at [StreamUP](https://streamu
 - **The panel adapts** - Grid controls only show when you're on the grid, image controls only show on Image, and so on. You're not scrolling past twenty settings that don't apply.
 - **Real text, any font** - The shader version is stuck with a preset word and a number because shaders can't read typed text. This one takes anything you type, in any font you've got installed.
 - **It replaces the source** - Whatever you drop this on gets fully covered by the card, so a plain Colour Source is the easiest thing to put it on.
+- **It works on a capture card that isn't there** - If the source is unplugged or still starting up, the card draws at your canvas size instead of vanishing.
 - **Four backgrounds** - SMPTE-style colour bars, a grid with a centre crosshair for alignment, a flat colour, or your own PNG or JPG with Stretch, Fit or Fill.
 
 ## Build
-
-Requires OBS Studio 31.1 or newer.
 
 **In-tree build:**
 1. Build OBS Studio: https://obsproject.com/wiki/Install-Instructions
@@ -40,6 +41,10 @@ Requires OBS Studio 31.1 or newer.
 **Stand-alone build (Linux only):**
 1. Make sure you have the OBS development packages installed
 2. Check out this repository and run `cmake -S . -B build -DBUILD_OUT_OF_TREE=On && cmake --build build`
+
+## Guide
+
+For the full walkthrough, check out the [StreamUP docs](https://docs.streamup.tips/obs/streamup_test_card).
 
 ## Feedback
 
