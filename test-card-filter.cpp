@@ -26,8 +26,10 @@
 #include <QString>
 #include <QWidget>
 
+#include <atomic>
 #include <new>
 #include <mutex>
+#include <string>
 #include <vector>
 #include <cstring>
 
@@ -76,6 +78,11 @@ struct test_card_filter {
 	gs_eparam_t *p_grid_line_width = nullptr, *p_crosshair_width = nullptr;
 	gs_eparam_t *p_image_fit = nullptr, *p_image_aspect = nullptr;
 	gs_eparam_t *p_border_color = nullptr, *p_border_width = nullptr;
+
+	// "Use Source Name": the parent's name the label was last drawn with
+	std::atomic<bool> use_src_name{false};
+	std::mutex src_name_mutex;
+	std::string src_name;
 
 	// cached numeric settings
 	int background_style = 0;
@@ -199,11 +206,14 @@ static void tc_update(void *data, obs_data_t *s)
 	tc_reload_image(f, obs_data_get_string(s, S_IMAGE_FILE));
 
 	// Resolve the label text: parent source name, or the typed field.
+	f->use_src_name = obs_data_get_bool(s, S_USE_SRC_NAME);
 	QString label;
 	if (obs_data_get_bool(s, S_USE_SRC_NAME)) {
 		obs_source_t *parent = obs_filter_get_parent(f->context);
 		const char *pn = parent ? obs_source_get_name(parent) : nullptr;
 		label = QString::fromUtf8(pn ? pn : "");
+		std::lock_guard<std::mutex> lk(f->src_name_mutex);
+		f->src_name = pn ? pn : "";
 	} else {
 		const char *t = obs_data_get_string(s, S_TEXT);
 		label = QString::fromUtf8(t ? t : "");
@@ -281,6 +291,29 @@ static void *tc_create(obs_data_t *settings, obs_source_t *source)
 
 	tc_update(f, settings);
 	return f;
+}
+
+// The source this filter sits on isn't known yet when the filter is created (OBS
+// attaches it afterwards), and it can be renamed at any time. Redraw the label
+// whenever its name is not the one last drawn.
+static void tc_tick(void *data, float)
+{
+	auto *f = (struct test_card_filter *)data;
+	if (!f->use_src_name)
+		return;
+
+	obs_source_t *parent = obs_filter_get_parent(f->context);
+	const char *name = parent ? obs_source_get_name(parent) : nullptr;
+	if (!name)
+		return;
+	{
+		std::lock_guard<std::mutex> lk(f->src_name_mutex);
+		if (f->src_name == name)
+			return;
+		f->src_name = name; // ask once per name
+	}
+	// Queues the normal update path rather than drawing text from here
+	obs_source_update(f->context, nullptr);
 }
 
 static void tc_destroy(void *data)
@@ -623,6 +656,7 @@ void register_test_card_filter(void)
 	info.update = tc_update;
 	info.get_width = tc_get_width;
 	info.get_height = tc_get_height;
+	info.video_tick = tc_tick;
 	info.video_render = tc_render;
 	info.get_properties = tc_properties;
 	info.get_defaults = tc_defaults;
