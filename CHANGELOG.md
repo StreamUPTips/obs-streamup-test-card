@@ -2,7 +2,7 @@
 
 ---
 
-## Unreleased
+## v0.0.2 (unreleased)
 
 - Test Card windows resize now. Grab any edge or corner and drag to the size you want.
 - Dragging a window onto another monitor no longer leaves it blank until you let go of the mouse. It repaints as it crosses now.
